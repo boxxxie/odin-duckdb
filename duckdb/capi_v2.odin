@@ -1833,7 +1833,7 @@ Query_Param :: union {
 @(private = "file")
 v2_box_query_param_reflect :: proc(arg: any) -> (param: Query_Param, ok: bool) {
 	ti := reflect.type_info_base(type_info_of(arg.id))
-	if u, is_u := ti.variant.(reflect.Type_Info_Union); is_u && len(u.variants) == 1 && !u.no_nil {
+	if u, is_u := ti.variant.(^reflect.Type_Info_Union); is_u && len(u.variants) == 1 && !u.no_nil {
 		sub := reflect.get_union_variant(arg)
 		if sub == nil {
 			_, tid, type_ok := odin_type_to_duckdb_sql(u.variants[0])
@@ -1843,9 +1843,9 @@ v2_box_query_param_reflect :: proc(arg: any) -> (param: Query_Param, ok: bool) {
 	}
 
 	#partial switch v in ti.variant {
-	case reflect.Type_Info_Boolean:
+	case ^reflect.Type_Info_Boolean:
 		return (cast(^bool)arg.data)^, true
-	case reflect.Type_Info_Integer:
+	case ^reflect.Type_Info_Integer:
 		if v.signed {
 			switch ti.size {
 			case 1:
@@ -1869,14 +1869,14 @@ v2_box_query_param_reflect :: proc(arg: any) -> (param: Query_Param, ok: bool) {
 				return (cast(^u64)arg.data)^, true
 			}
 		}
-	case reflect.Type_Info_Float:
+	case ^reflect.Type_Info_Float:
 		switch ti.size {
 		case 4:
 			return (cast(^f32)arg.data)^, true
 		case 8:
 			return (cast(^f64)arg.data)^, true
 		}
-	case reflect.Type_Info_String:
+	case ^reflect.Type_Info_String:
 		if v.is_cstring {
 			return string((cast(^cstring)arg.data)^), true
 		}

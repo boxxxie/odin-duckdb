@@ -47,14 +47,14 @@ Struct_Field_Mapping :: struct {
 // Unwraps `Maybe(T)` (`union #maybe {T}`) if present and returns `(inner_type, is_maybe, tag_offset, tag_size)`.
 unwrap_maybe_type :: #force_inline proc(ti: ^reflect.Type_Info) -> (^reflect.Type_Info, bool, uintptr, int) {
 	#partial switch v in ti.variant {
-	case reflect.Type_Info_Union:
+	case ^reflect.Type_Info_Union:
 		if len(v.variants) == 1 && !v.no_nil {
 			tag_size := v.tag_type.size if v.tag_type != nil else 0
 			return v.variants[0], true, v.tag_offset, tag_size
 		}
 		return ti, false, 0, 0
-	case reflect.Type_Info_Named:
-		if u, is_u := v.base.variant.(reflect.Type_Info_Union); is_u && len(u.variants) == 1 && !u.no_nil {
+	case ^reflect.Type_Info_Named:
+		if u, is_u := v.base.variant.(^reflect.Type_Info_Union); is_u && len(u.variants) == 1 && !u.no_nil {
 			tag_size := u.tag_type.size if u.tag_type != nil else 0
 			return u.variants[0], true, u.tag_offset, tag_size
 		}
@@ -142,9 +142,9 @@ unwrapped_type_to_duckdb_sql :: #force_inline proc(unwrapped: ^reflect.Type_Info
 	}
 	base := reflect.type_info_base(unwrapped)
 	#partial switch v in base.variant {
-	case reflect.Type_Info_Boolean:
+	case ^reflect.Type_Info_Boolean:
 		return "BOOLEAN", .BOOLEAN, true
-	case reflect.Type_Info_Integer:
+	case ^reflect.Type_Info_Integer:
 		if v.signed {
 			switch base.size {
 			case 1:
@@ -168,18 +168,18 @@ unwrapped_type_to_duckdb_sql :: #force_inline proc(unwrapped: ^reflect.Type_Info
 				return "UBIGINT", .UBIGINT, true
 			}
 		}
-	case reflect.Type_Info_Float:
+	case ^reflect.Type_Info_Float:
 		switch base.size {
 		case 4:
 			return "FLOAT", .FLOAT, true
 		case 8:
 			return "DOUBLE", .DOUBLE, true
 		}
-	case reflect.Type_Info_String:
+	case ^reflect.Type_Info_String:
 		return "VARCHAR", .VARCHAR, true
-	case reflect.Type_Info_Slice:
+	case ^reflect.Type_Info_Slice:
 		elem_base := reflect.type_info_base(v.elem)
-		if int_info, is_int := elem_base.variant.(reflect.Type_Info_Integer); is_int && !int_info.signed && elem_base.size == 1 {
+		if int_info, is_int := elem_base.variant.(^reflect.Type_Info_Integer); is_int && !int_info.signed && elem_base.size == 1 {
 			return "BLOB", .BLOB, true
 		}
 	}
@@ -338,12 +338,12 @@ assign_json_value_to_any :: proc(jv: json.Value, dst: any, allocator := context.
 	}
 	ti := reflect.type_info_base(type_info_of(dst.id))
 	#partial switch v in ti.variant {
-	case reflect.Type_Info_Boolean:
+	case ^reflect.Type_Info_Boolean:
 		if b, ok := jv.(json.Boolean); ok {
 			(cast(^bool)dst.data)^ = bool(b)
 			return true
 		}
-	case reflect.Type_Info_Integer:
+	case ^reflect.Type_Info_Integer:
 		val_i64: i64
 		if i, ok := jv.(json.Integer); ok {
 			val_i64 = i64(i)
@@ -376,7 +376,7 @@ assign_json_value_to_any :: proc(jv: json.Value, dst: any, allocator := context.
 			}
 		}
 		return true
-	case reflect.Type_Info_Float:
+	case ^reflect.Type_Info_Float:
 		val_f64: f64
 		if f, ok := jv.(json.Float); ok {
 			val_f64 = f64(f)
@@ -391,7 +391,7 @@ assign_json_value_to_any :: proc(jv: json.Value, dst: any, allocator := context.
 			(cast(^f64)dst.data)^ = val_f64
 		}
 		return true
-	case reflect.Type_Info_String:
+	case ^reflect.Type_Info_String:
 		if s, ok := jv.(json.String); ok {
 			if clone_strings {
 				(cast(^string)dst.data)^ = strings.clone(string(s), allocator)
@@ -400,7 +400,7 @@ assign_json_value_to_any :: proc(jv: json.Value, dst: any, allocator := context.
 			}
 			return true
 		}
-	case reflect.Type_Info_Slice:
+	case ^reflect.Type_Info_Slice:
 		arr, ok := jv.(json.Array)
 		if !ok {
 			return false
@@ -426,7 +426,7 @@ assign_json_value_to_any :: proc(jv: json.Value, dst: any, allocator := context.
 		raw_slice.data = raw_data(raw_mem)
 		raw_slice.len = len(arr)
 		return true
-	case reflect.Type_Info_Struct:
+	case ^reflect.Type_Info_Struct:
 		obj, ok := jv.(json.Object)
 		if !ok {
 			return false
@@ -559,7 +559,7 @@ unmarshal_json_fast :: proc(s: []u8, pos: int, dst: any, allocator: mem.Allocato
 	}
 	ti := reflect.type_info_base(type_info_of(dst.id))
 	#partial switch v in ti.variant {
-	case reflect.Type_Info_Boolean:
+	case ^reflect.Type_Info_Boolean:
 		if i + 4 <= len(s) && s[i] == 't' && s[i + 1] == 'r' && s[i + 2] == 'u' && s[i + 3] == 'e' {
 			(cast(^bool)dst.data)^ = true
 			return i + 4, true
@@ -569,14 +569,14 @@ unmarshal_json_fast :: proc(s: []u8, pos: int, dst: any, allocator: mem.Allocato
 			return i + 5, true
 		}
 		return i, false
-	case reflect.Type_Info_String:
+	case ^reflect.Type_Info_String:
 		str_val, next_i, str_ok := json_parse_simple_string(s, i, true, allocator)
 		if !str_ok {
 			return i, false
 		}
 		(cast(^string)dst.data)^ = str_val
 		return next_i, true
-	case reflect.Type_Info_Integer:
+	case ^reflect.Type_Info_Integer:
 		neg := false
 		if s[i] == '-' {
 			neg = true
@@ -614,7 +614,7 @@ unmarshal_json_fast :: proc(s: []u8, pos: int, dst: any, allocator: mem.Allocato
 			}
 		}
 		return i, true
-	case reflect.Type_Info_Float:
+	case ^reflect.Type_Info_Float:
 		if i >= len(s) {
 			return i, false
 		}
@@ -681,7 +681,7 @@ unmarshal_json_fast :: proc(s: []u8, pos: int, dst: any, allocator: mem.Allocato
 			(cast(^f64)dst.data)^ = val_f64
 		}
 		return end_i, true
-	case reflect.Type_Info_Slice:
+	case ^reflect.Type_Info_Slice:
 		if s[i] != '[' {
 			return i, false
 		}
@@ -806,7 +806,7 @@ unmarshal_json_fast :: proc(s: []u8, pos: int, dst: any, allocator: mem.Allocato
 		raw_slice.data = raw_data(raw_mem)
 		raw_slice.len = count
 		return i + 1, true
-	case reflect.Type_Info_Struct:
+	case ^reflect.Type_Info_Struct:
 		if s[i] != '{' {
 			return i, false
 		}
@@ -927,21 +927,21 @@ marshal_json_fast :: proc(b: ^strings.Builder, val: any) -> bool {
 	}
 	ti := reflect.type_info_base(type_info_of(val.id))
 	#partial switch v in ti.variant {
-	case reflect.Type_Info_Boolean:
+	case ^reflect.Type_Info_Boolean:
 		if (cast(^bool)val.data)^ {
 			strings.write_string(b, "true")
 		} else {
 			strings.write_string(b, "false")
 		}
 		return true
-	case reflect.Type_Info_String:
+	case ^reflect.Type_Info_String:
 		if v.is_cstring {
 			write_json_escaped_string(b, string((cast(^cstring)val.data)^))
 		} else {
 			write_json_escaped_string(b, (cast(^string)val.data)^)
 		}
 		return true
-	case reflect.Type_Info_Integer:
+	case ^reflect.Type_Info_Integer:
 		if v.signed {
 			s_val: i64
 			switch ti.size {
@@ -964,7 +964,7 @@ marshal_json_fast :: proc(b: ^strings.Builder, val: any) -> bool {
 			strings.write_u64(b, u_val)
 		}
 		return true
-	case reflect.Type_Info_Float:
+	case ^reflect.Type_Info_Float:
 		f_val: f64
 		if ti.size == 4 {
 			f_val = f64((cast(^f32)val.data)^)
@@ -973,7 +973,7 @@ marshal_json_fast :: proc(b: ^strings.Builder, val: any) -> bool {
 		}
 		strings.write_f64(b, f_val, 'g')
 		return true
-	case reflect.Type_Info_Slice:
+	case ^reflect.Type_Info_Slice:
 		raw_slice := (cast(^mem.Raw_Slice)val.data)^
 		strings.write_byte(b, '[')
 		elem_size := v.elem.size
@@ -990,7 +990,7 @@ marshal_json_fast :: proc(b: ^strings.Builder, val: any) -> bool {
 		}
 		strings.write_byte(b, ']')
 		return true
-	case reflect.Type_Info_Array:
+	case ^reflect.Type_Info_Array:
 		strings.write_byte(b, '[')
 		elem_size := v.elem_size
 		elem_id := v.elem.id
@@ -1006,7 +1006,7 @@ marshal_json_fast :: proc(b: ^strings.Builder, val: any) -> bool {
 		}
 		strings.write_byte(b, ']')
 		return true
-	case reflect.Type_Info_Struct:
+	case ^reflect.Type_Info_Struct:
 		strings.write_byte(b, '{')
 		fields := reflect.struct_fields_zipped(val.id)
 		base_bytes := cast([^]u8)val.data
